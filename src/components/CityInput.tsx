@@ -4,6 +4,7 @@ import { FormEvent, useState, useEffect } from "react";
 
 interface CityInputProps {
   city: string;
+  activeCity?: string;
   setCity: (city: string) => void;
   quickCities: string[];
   loading?: boolean;
@@ -11,6 +12,7 @@ interface CityInputProps {
 
 export default function CityInput({
   city,
+  activeCity,
   setCity,
   quickCities,
   loading = false,
@@ -52,7 +54,7 @@ export default function CityInput({
         setGeoError("Location permission denied.");
         setLocating(false);
       },
-      { timeout: 8000 },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
     );
   };
 
@@ -138,7 +140,8 @@ export default function CityInput({
           Quick jump
         </span>
         {quickCities.map((item) => {
-          const isActive = item.toLowerCase() === city.toLowerCase();
+          const isActive =
+            item.toLowerCase() === (activeCity ?? city).toLowerCase();
           return (
             <button
               key={item}

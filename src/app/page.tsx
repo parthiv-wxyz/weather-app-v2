@@ -19,12 +19,16 @@ const DEFAULT_CITIES = [
 ];
 
 export default function HomePage() {
-  const [city, setCity] = useState("San Francisco");
+  const [city, setCity] = useState("");
+  const [resolvingLocation, setResolvingLocation] = useState(true);
   const [unit, setUnit] = useState<TemperatureUnit>("C");
   const [recentCities, setRecentCities] = useState<string[]>(DEFAULT_CITIES);
   const { data, loading, error, refetch } = useWeather(city);
 
   useEffect(() => {
+    let cancelled = false;
+    let fallbackCity = "San Francisco";
+
     try {
       const savedUnit = localStorage.getItem("atmos_unit");
       if (savedUnit === "C" || savedUnit === "F") {
@@ -32,7 +36,7 @@ export default function HomePage() {
       }
       const savedCity = localStorage.getItem("atmos_last_city");
       if (savedCity) {
-        setCity(savedCity);
+        fallbackCity = savedCity;
       }
       const savedRecent = localStorage.getItem("atmos_recent_cities");
       if (savedRecent) {
@@ -44,6 +48,30 @@ export default function HomePage() {
     } catch {
       // Ignore storage access errors
     }
+
+    if (typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (cancelled) return;
+          const coords = `${pos.coords.latitude.toFixed(4)},${pos.coords.longitude.toFixed(4)}`;
+          setCity((prev) => prev || coords);
+          setResolvingLocation(false);
+        },
+        () => {
+          if (cancelled) return;
+          setCity((prev) => prev || fallbackCity);
+          setResolvingLocation(false);
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 300000 },
+      );
+    } else {
+      setCity(fallbackCity);
+      setResolvingLocation(false);
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -149,9 +177,13 @@ export default function HomePage() {
 
           <CityInput
             city={city}
-            setCity={setCity}
+            activeCity={data?.city ?? city}
+            setCity={(nextCity) => {
+              setResolvingLocation(false);
+              setCity(nextCity);
+            }}
             quickCities={recentCities}
-            loading={loading}
+            loading={loading || resolvingLocation}
           />
         </header>
 
@@ -185,7 +217,7 @@ export default function HomePage() {
         )}
 
         {/* Main Content */}
-        {loading && !data ? (
+        {(loading || resolvingLocation) && !data ? (
           <Spinner />
         ) : data ? (
           <div
